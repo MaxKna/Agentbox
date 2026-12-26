@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useRef, useState } from "react";
@@ -771,6 +772,25 @@ function themeColors() {
   return { background: v("--term-bg"), foreground: v("--term-fg"), cursor: v("--accent") };
 }
 
+/**
+ * Copy and paste with the usual keys. xterm.js sends Ctrl+V as ^V and Ctrl+C as ^C to the program, so the
+ * browser never fires its paste/copy events (which xterm.js itself handles, also on plain HTTP where the
+ * async clipboard API is missing). Returning false hands the key back to the browser:
+ * Ctrl+V / Ctrl+Shift+V / Shift+Insert paste, Ctrl+Shift+C copies, and Ctrl+C copies while text is
+ * selected (without a selection it stays ^C, the interrupt). Cmd on macOS already works this way.
+ */
+function clipboardKeys(term: Terminal) {
+  return (e: KeyboardEvent): boolean => {
+    if (e.type !== "keydown" || e.metaKey || e.altKey) return true;
+    const key = e.key.toLowerCase();
+    if (e.ctrlKey && key === "v") return false;
+    if (e.shiftKey && !e.ctrlKey && key === "insert") return false;
+    if (e.ctrlKey && e.shiftKey && key === "c") return false;
+    if (e.ctrlKey && !e.shiftKey && key === "c" && term.hasSelection()) return false;
+    return true;
+  };
+}
+
 export function Xterm({ url }: { url: (cols: number, rows: number) => string }) {
   const host = useRef<HTMLDivElement>(null);
   const [closed, setClosed] = useState(false);
@@ -785,6 +805,9 @@ export function Xterm({ url }: { url: (cols: number, rows: number) => string }) 
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    // URLs (e.g. the one `claude /login` prints) open in a new tab instead of having to be copied.
+    term.loadAddon(new WebLinksAddon((_e, uri) => window.open(uri, "_blank", "noopener")));
+    term.attachCustomKeyEventHandler(clipboardKeys(term));
     term.open(host.current);
     fit.fit();
     const ws = new WebSocket(url(term.cols, term.rows));
