@@ -794,8 +794,17 @@ function clipboardKeys(term: Terminal) {
 export function Xterm({ url }: { url: (cols: number, rows: number) => string }) {
   const host = useRef<HTMLDivElement>(null);
   const [closed, setClosed] = useState(false);
+  // Callers pass a new arrow function on every render, and the box page re-renders whenever its
+  // status poll brings new numbers (every 2-10 s). Depending on the function itself tore the
+  // terminal down and opened a fresh shell each time ("The terminal session ended" after a few
+  // seconds, typed input gone). The URL without the size names the terminal; only that reconnects.
+  const urlRef = useRef(url);
+  urlRef.current = url;
+  const target = url(0, 0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reconnect only when the terminal changes, not on every render
   useEffect(() => {
     if (!host.current) return;
+    setClosed(false);
     const term = new Terminal({
       fontFamily: "'JetBrains Mono', monospace",
       fontSize: 13,
@@ -810,10 +819,13 @@ export function Xterm({ url }: { url: (cols: number, rows: number) => string }) 
     term.attachCustomKeyEventHandler(clipboardKeys(term));
     term.open(host.current);
     fit.fit();
-    const ws = new WebSocket(url(term.cols, term.rows));
+    const ws = new WebSocket(urlRef.current(term.cols, term.rows));
     ws.binaryType = "arraybuffer";
     ws.onmessage = (e) => term.write(new Uint8Array(e.data as ArrayBuffer));
-    ws.onclose = () => setClosed(true);
+    let disposed = false;
+    ws.onclose = () => {
+      if (!disposed) setClosed(true);
+    };
     const send = (m: object) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m));
     term.onData((d) => send({ t: "in", d }));
     term.onResize(({ cols, rows }) => send({ t: "resize", cols, rows }));
@@ -821,11 +833,12 @@ export function Xterm({ url }: { url: (cols: number, rows: number) => string }) 
     ro.observe(host.current);
     term.focus();
     return () => {
+      disposed = true;
       ro.disconnect();
       ws.close();
       term.dispose();
     };
-  }, [url]);
+  }, [target]);
   return (
     <>
       <div ref={host} className="term" />

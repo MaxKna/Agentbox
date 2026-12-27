@@ -73,6 +73,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
   for example the code from `claude /login`. Works on plain HTTP too.
 - URLs in terminals are links: clicking one opens it in a new tab, such as the sign-in page that
   `claude /login` prints.
+- The box terminal (Box › Terminal) and the session terminal no longer end after a few seconds:
+  every status refresh of the box page tore the terminal down and opened a new shell, so input
+  was lost and "The terminal session ended" showed while a fresh prompt appeared.
 
 ## [1.0.0-rc.4] - 2026-12-06 – “Zealous Zebra”
 
