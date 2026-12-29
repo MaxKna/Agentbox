@@ -1288,6 +1288,33 @@ select.input {
 .session-page {
   padding-bottom: 0;
 }
+/* The session's name, view switch and actions stay in reach while the chat scrolls. */
+.session-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  margin: 0 -32px;
+  padding: 10px 32px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.session-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.activity {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.activity-what {
+  color: var(--ink);
+  max-width: 60ch;
+}
+.activity-quiet {
+  color: var(--warn);
+}
 .mono-title {
   font-family: var(--font-mono);
   font-size: 24px;
@@ -1659,6 +1686,21 @@ a.repo-name:hover {
     padding: 12px 16px 96px;
     gap: 14px;
   }
+  /* Only the view switch follows on a phone (under the sticky top bar); the rest stays put. */
+  .session-bar,
+  .session-bar .actions {
+    display: contents;
+  }
+  .session-switch {
+    position: sticky;
+    top: calc(61px + env(safe-area-inset-top));
+    z-index: 6;
+    margin: 0 -16px;
+    padding: 8px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
   .main {
     padding-left: max(16px, env(safe-area-inset-left));
     padding-right: max(16px, env(safe-area-inset-right));

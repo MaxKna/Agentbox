@@ -61,6 +61,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ### Changed
 
+- Session chat: while the agent works, the line under the chat says what it does (the running
+  tool, thinking, writing, waiting for an answer), since when, and warns when nothing arrived for
+  a while.
+- Session page: the name, model, Chat/Terminal switch and End agent stay at the top while the
+  chat scrolls; on a phone the Chat/Terminal row does.
 - Gemini CLI: the note in Settings › Agents says that Google AI Pro, Ultra and free accounts now
   sign in with Antigravity (Google moved them there in June 2026); Gemini CLI keeps working with
   a Gemini Code Assist licence or a Gemini API key.

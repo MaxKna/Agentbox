@@ -466,10 +466,94 @@ function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Q
   }
 }
 
+/** Minutes or hours since a time, for the activity line ("3 min", "1 h 5 min"). */
+export function elapsed(fromMs: number, nowMs: number): string {
+  const m = Math.max(0, Math.floor((nowMs - fromMs) / 60_000));
+  if (m < 1) return "<1 min";
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+
+const OPEN_TOOL = new Set(["pending", "in_progress"]);
+
+/** What the agent is busy with right now, from the newest events. */
+export function currentActivity(events: SessionEvent[]): { label: string; since: string | null } {
+  let turn: string | null = null;
+  for (let i = events.length - 1; i >= 0; i--) {
+    if (events[i]?.kind === "user") {
+      turn = events[i]?.at ?? null;
+      break;
+    }
+  }
+  const last = events.at(-1);
+  if (!last || last.kind === "user") return { label: "Waiting for the agent", since: turn };
+  const d = last.data as Record<string, unknown>;
+  if (last.kind === "tool" && OPEN_TOOL.has(String(d.status ?? "pending"))) {
+    return { label: `Running: ${String(d.title ?? "Tool")}`, since: turn };
+  }
+  const label =
+    last.kind === "thought"
+      ? "Thinking"
+      : last.kind === "agent"
+        ? "Writing"
+        : last.kind === "plan"
+          ? "Planning"
+          : last.kind === "question"
+            ? "Waiting for an answer"
+            : "Working";
+  return { label, since: turn };
+}
+
+function useNow(ms: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+/** The working line under the chat: what the agent does, for how long, and when it last moved. */
+function Activity({
+  s,
+  events,
+  lastSeen,
+}: {
+  s: Session;
+  events: SessionEvent[];
+  lastSeen: number;
+}) {
+  const now = useNow(15_000);
+  if (s.state === "starting") {
+    return (
+      <div className="msg-system activity" role="status">
+        <span className="dot dot-accent dot-pulse" /> Starting the agent
+      </div>
+    );
+  }
+  const a = currentActivity(events);
+  const since = a.since ? Date.parse(a.since) : null;
+  const quiet = now - lastSeen;
+  return (
+    <div className="msg-system activity" role="status">
+      <span className="dot dot-accent dot-pulse" />
+      <span className="activity-what ellipsis">{a.label}</span>
+      {since !== null && <span>· for {elapsed(since, now)}</span>}
+      {quiet >= 60_000 && (
+        <span className={quiet >= 10 * 60_000 ? "activity-quiet" : undefined}>
+          · last update {elapsed(lastSeen, now)} ago
+        </span>
+      )}
+    </div>
+  );
+}
+
 function useSessionStream(sid: string) {
   const qc = useQueryClient();
   const [events, setEvents] = useState<SessionEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
+  /** When the agent last showed a sign of life: an event arriving live, else the newest one. */
+  const [lastSeen, setLastSeen] = useState(() => Date.now());
   useEffect(() => {
     let stop = false;
     setEvents([]);
@@ -485,7 +569,10 @@ function useSessionStream(sid: string) {
         return [...list, e].sort((a, b) => a.id - b.id);
       });
     const es = new EventSource(api.sessionStreamUrl(sid));
-    es.addEventListener("event", (m) => upsert(JSON.parse((m as MessageEvent).data)));
+    es.addEventListener("event", (m) => {
+      upsert(JSON.parse((m as MessageEvent).data));
+      setLastSeen(Date.now());
+    });
     es.addEventListener("session", (m) =>
       qc.setQueryData(["session", sid], JSON.parse((m as MessageEvent).data)),
     );
@@ -498,6 +585,8 @@ function useSessionStream(sid: string) {
       void api.sessionEvents(sid).then((list) => {
         if (stop) return;
         for (const e of list) upsert(e);
+        const newest = list.at(-1);
+        if (newest) setLastSeen((t) => Math.min(t, Date.parse(newest.at)));
         setLoaded(true);
       });
     });
@@ -506,13 +595,13 @@ function useSessionStream(sid: string) {
       es.close();
     };
   }, [sid, qc]);
-  return { events, loaded };
+  return { events, loaded, lastSeen };
 }
 
 function Chat({ s }: { s: Session }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const { events, loaded } = useSessionStream(s.id);
+  const { events, loaded, lastSeen } = useSessionStream(s.id);
   const questions = useQuery({
     queryKey: ["questions", "session", s.id],
     queryFn: () => api.questions({ session: s.id }),
@@ -570,10 +659,11 @@ function Chat({ s }: { s: Session }) {
           <EventView key={e.id} e={e} questions={qmap} />
         ))}
         {busy && (
-          <div className="msg-system">
-            <span className="dot dot-accent dot-pulse" />{" "}
-            {s.state === "starting" ? "Starting the agent" : "Working"}
-          </div>
+          <Activity
+            s={s}
+            events={events}
+            lastSeen={Math.max(lastSeen, Date.parse(s.lastActivityAt))}
+          />
         )}
       </div>
       <form className="chat-input" onSubmit={submit}>
@@ -675,13 +765,13 @@ export function SessionPage() {
           {` / ${s.name}`}
         </span>
       </div>
-      <div className="head">
+      <div className="head session-bar">
         <div className="stack" style={{ gap: 6 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h1 className="h1 mono-title">{s.name}</h1>
             <SessionPill s={s} />
           </div>
-          <span className="small muted">
+          <span className="small muted session-meta">
             {agentName(s.agent)}
             {sessionModel(s, models) && (
               <>
@@ -710,30 +800,32 @@ export function SessionPage() {
               />
             </>
           )}
-          <fieldset className="tabs">
-            <legend className="sr-only">View</legend>
-            <button
-              type="button"
-              className="tab"
-              aria-pressed={!inTerminal}
-              onClick={() => inTerminal && mode.mutate("chat")}
-            >
-              <Icon name="chat" size={15} /> Chat
-            </button>
-            <button
-              type="button"
-              className="tab"
-              aria-pressed={inTerminal}
-              onClick={() => !inTerminal && mode.mutate("terminal")}
-            >
-              <Icon name="terminal" size={15} /> Terminal
-            </button>
-          </fieldset>
-          {running && (
-            <button type="button" className="btn" onClick={() => stop.mutate()}>
-              End agent
-            </button>
-          )}
+          <div className="session-switch">
+            <fieldset className="tabs">
+              <legend className="sr-only">View</legend>
+              <button
+                type="button"
+                className="tab"
+                aria-pressed={!inTerminal}
+                onClick={() => inTerminal && mode.mutate("chat")}
+              >
+                <Icon name="chat" size={15} /> Chat
+              </button>
+              <button
+                type="button"
+                className="tab"
+                aria-pressed={inTerminal}
+                onClick={() => !inTerminal && mode.mutate("terminal")}
+              >
+                <Icon name="terminal" size={15} /> Terminal
+              </button>
+            </fieldset>
+            {running && (
+              <button type="button" className="btn" onClick={() => stop.mutate()}>
+                End agent
+              </button>
+            )}
+          </div>
         </div>
       </div>
       {inTerminal ? (
