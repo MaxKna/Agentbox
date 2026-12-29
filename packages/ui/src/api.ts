@@ -140,6 +140,8 @@ async function request<T>(
 }
 
 const enc = encodeURIComponent;
+/** Largest page GET /api/v1/sessions/{sid}/events returns. */
+const SESSION_EVENTS_PAGE = 2000;
 
 export const api = {
   authState: () => request<AuthState>("GET", "/api/v1/auth/state"),
@@ -392,8 +394,24 @@ export const api = {
     request<Session>("POST", `/api/v1/projects/${enc(id)}/sessions`, s),
   deleteSession: (sid: string) =>
     request<{ ok: boolean }>("DELETE", `/api/v1/sessions/${enc(sid)}`),
-  sessionEvents: (sid: string, after = 0) =>
-    request<SessionEvent[]>("GET", `/api/v1/sessions/${enc(sid)}/events?after=${after}`),
+  sessionEvents: (sid: string, after = 0, limit = SESSION_EVENTS_PAGE) =>
+    request<SessionEvent[]>(
+      "GET",
+      `/api/v1/sessions/${enc(sid)}/events?after=${after}&limit=${limit}`,
+    ),
+  /** Every event of a session, page by page: one request stops at the API's limit. */
+  allSessionEvents: async (sid: string, isStopped: () => boolean = () => false) => {
+    const all: SessionEvent[] = [];
+    let after = 0;
+    for (;;) {
+      const page = await api.sessionEvents(sid, after);
+      if (isStopped()) return all;
+      all.push(...page);
+      const last = page.at(-1);
+      if (page.length < SESSION_EVENTS_PAGE || !last) return all;
+      after = last.id;
+    }
+  },
   sessionStreamUrl: (sid: string) => `/api/v1/sessions/${enc(sid)}/stream`,
   prompt: (sid: string, text: string) =>
     request<Session>("POST", `/api/v1/sessions/${enc(sid)}/prompt`, { text }),

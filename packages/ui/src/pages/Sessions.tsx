@@ -495,11 +495,13 @@ function useSessionStream(sid: string) {
     );
     // Subscribe first, then load: nothing falls between.
     es.addEventListener("ready", () => {
-      void api.sessionEvents(sid).then((list) => {
-        if (stop) return;
-        for (const e of list) upsert(e);
-        setLoaded(true);
-      });
+      void api
+        .allSessionEvents(sid, () => stop)
+        .then((list) => {
+          if (stop) return;
+          for (const e of list) upsert(e);
+          setLoaded(true);
+        });
     });
     return () => {
       stop = true;
