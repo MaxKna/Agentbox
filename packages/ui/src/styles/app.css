@@ -1346,6 +1346,27 @@ select.input {
   padding: 2px 2px 2px 14px;
   border-left: 2px solid var(--accent);
 }
+.msg-agent .msg-by {
+  display: block;
+  text-align: right;
+  margin-top: 2px;
+}
+.msg-at {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.msg-by > .msg-at:not(:first-child)::before {
+  content: " · ";
+}
+.msg:hover .msg-at,
+.msg:focus-within .msg-at {
+  opacity: 1;
+}
+@media (hover: none) {
+  .msg-at {
+    opacity: 1;
+  }
+}
 .msg-thought {
   font-size: 13px;
   color: var(--muted);

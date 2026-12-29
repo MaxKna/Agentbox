@@ -302,6 +302,19 @@ export function shortCommit(c: string | null | undefined) {
   return c ? c.slice(0, 7) : "";
 }
 
+/** Clock time for today, date and time for older days, in the viewer's locale. */
+export function shortTime(iso: string, now = new Date()): string {
+  const t = new Date(iso);
+  const time = t.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (t.toDateString() === now.toDateString()) return time;
+  const date = t.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    ...(t.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+  return `${date}, ${time}`;
+}
+
 export function ago(iso: string): string {
   const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
   if (s < 60) return "just now";

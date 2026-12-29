@@ -19,7 +19,16 @@ import {
   useState,
 } from "react";
 import { api } from "../api.ts";
-import { ago, ErrorAlert, Field, Icon, Sheet, Spinner, useToast } from "../components.tsx";
+import {
+  ago,
+  ErrorAlert,
+  Field,
+  Icon,
+  Sheet,
+  Spinner,
+  shortTime,
+  useToast,
+} from "../components.tsx";
 import { Xterm } from "./Box.tsx";
 import { ModelSelect, modelHint, modelName, sessionModel, useAgentModels } from "./Models.tsx";
 
@@ -392,6 +401,15 @@ const TOOL_STATUS: Record<string, string> = {
   failed: "pill-bad",
 };
 
+/** When a message was sent; shown on hover (always on touch screens), full date as tooltip. */
+function MessageTime({ at }: { at: string }) {
+  return (
+    <time className="msg-at" dateTime={at} title={new Date(at).toLocaleString()}>
+      {shortTime(at)}
+    </time>
+  );
+}
+
 function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Question> }) {
   const d = e.data as Record<string, unknown>;
   switch (e.kind) {
@@ -399,13 +417,19 @@ function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Q
       return (
         <div className="msg msg-user">
           <Markdown text={String(d.text ?? "")} />
-          <span className="msg-by">{d.by === "agentbox" ? "agentbox" : String(d.by ?? "")}</span>
+          <span className="msg-by">
+            <span>{d.by === "agentbox" ? "agentbox" : String(d.by ?? "")}</span>
+            <MessageTime at={e.at} />
+          </span>
         </div>
       );
     case "agent":
       return (
         <div className="msg msg-agent">
           <Markdown text={String(d.text ?? "")} />
+          <span className="msg-by">
+            <MessageTime at={e.at} />
+          </span>
         </div>
       );
     case "thought":
