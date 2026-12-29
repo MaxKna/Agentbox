@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { SessionEvent } from "@agentbox/shared";
-import { currentActivity, elapsed } from "../src/pages/Sessions.tsx";
+import { currentActivity, elapsed, toolStatus } from "../src/pages/Sessions.tsx";
 
 let id = 0;
 const ev = (
@@ -32,4 +32,13 @@ test("elapsed", () => {
   expect(elapsed(0, 25 * 60_000)).toBe("25 min");
   expect(elapsed(0, 65 * 60_000)).toBe("1 h 5 min");
   expect(elapsed(0, 120 * 60_000)).toBe("2 h");
+});
+
+test("open tools show no result once the turn is over", () => {
+  expect(toolStatus("pending", true)).toBe("pending");
+  expect(toolStatus("in_progress", true)).toBe("in_progress");
+  expect(toolStatus("pending", false)).toBe("no_result");
+  expect(toolStatus(undefined, false)).toBe("no_result");
+  expect(toolStatus("completed", false)).toBe("completed");
+  expect(toolStatus("failed", false)).toBe("failed");
 });

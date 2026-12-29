@@ -385,14 +385,33 @@ function Markdown({ text }: { text: string }) {
   );
 }
 
+/**
+ * Agents don't always report the end of a tool (background commands, a turn that ended early);
+ * once the turn is over such a tool won't finish, so it isn't shown as pending any more.
+ */
+export function toolStatus(status: unknown, busy: boolean): string {
+  const raw = String(status ?? "pending");
+  return !busy && (raw === "pending" || raw === "in_progress") ? "no_result" : raw;
+}
+
 const TOOL_STATUS: Record<string, string> = {
   pending: "pill-stopped",
   in_progress: "pill-accent",
   completed: "pill-running",
   failed: "pill-bad",
+  no_result: "pill-stopped",
 };
 
-function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Question> }) {
+function EventView({
+  e,
+  questions,
+  busy,
+}: {
+  e: SessionEvent;
+  questions: Map<number, Question>;
+  /** The agent is in a turn; when it isn't, tools still marked open will not finish. */
+  busy: boolean;
+}) {
   const d = e.data as Record<string, unknown>;
   switch (e.kind) {
     case "user":
@@ -416,7 +435,7 @@ function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Q
         </details>
       );
     case "tool": {
-      const status = String(d.status ?? "pending");
+      const status = toolStatus(d.status, busy);
       return (
         <details className="tool-row">
           <summary>
@@ -656,7 +675,7 @@ function Chat({ s }: { s: Session }) {
           </div>
         )}
         {events.map((e) => (
-          <EventView key={e.id} e={e} questions={qmap} />
+          <EventView key={e.id} e={e} questions={qmap} busy={busy} />
         ))}
         {busy && (
           <Activity
