@@ -67,6 +67,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
   quotes, links (bare URLs too) and tables, still without any HTML from the message. Images show
   as links. The renderer moved to `packages/ui/src/markdown.tsx` and gained tables and bare links,
   so notes get them too.
+- Session chat and notes: code blocks show their language and a copy button ("Copy command" for
+  shell blocks, without the `$ ` prompts); tool output and the command of a shell tool can be copied
+  too. Copying works over plain HTTP as well.
 - Gemini CLI: the note in Settings › Agents says that Google AI Pro, Ultra and free accounts now
   sign in with Antigravity (Google moved them there in June 2026); Gemini CLI keeps working with
   a Gemini Code Assist licence or a Gemini API key.

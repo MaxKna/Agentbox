@@ -285,6 +285,48 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export const useToast = () => useContext(ToastContext);
 
+/** Copies text; falls back to a hidden field where the async clipboard API is missing (plain HTTP). */
+export async function copyText(text: string): Promise<boolean> {
+  if (window.isSecureContext && navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fall through to the field
+    }
+  }
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.opacity = "0";
+  document.body.append(field);
+  field.select();
+  const ok = document.execCommand("copy");
+  field.remove();
+  return ok;
+}
+
+/** A small copy button; inside a <summary> it copies without toggling the details. */
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const toast = useToast();
+  return (
+    <button
+      type="button"
+      className="icon-btn copy-btn"
+      aria-label={label}
+      title={label}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void copyText(text).then((ok) => toast(ok ? "Copied" : "Copying is not allowed here"));
+      }}
+    >
+      <Icon name="copy" size={14} />
+    </button>
+  );
+}
+
 export function ErrorAlert({ error }: { error: unknown }) {
   if (!error) return null;
   return (

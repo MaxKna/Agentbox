@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Markdown } from "../src/markdown.tsx";
+import { copyableCode, Markdown } from "../src/markdown.tsx";
 
 const html = (text: string, breaks = false) =>
   renderToStaticMarkup(<Markdown text={text} breaks={breaks} />);
@@ -54,5 +54,21 @@ describe("Markdown", () => {
     );
     expect(vault).toContain("wikilink");
     expect(vault).toContain("chip");
+  });
+});
+
+describe("code blocks", () => {
+  test("copy button, language label, prompts dropped from shell blocks", () => {
+    const out = html("```bash\n$ npm ci\n$ npm test\n```\n\n```ts\nconst x = 1;\n```");
+    expect(out).toContain('aria-label="Copy command"');
+    expect(out).toContain('aria-label="Copy code"');
+    expect(out).toContain('<span class="code-lang">bash</span>');
+  });
+
+  test("copyableCode", () => {
+    expect(copyableCode("$ npm ci\n$ npm test", "bash")).toBe("npm ci\nnpm test");
+    expect(copyableCode("PS C:\\x> dir", "powershell")).toBe("dir");
+    expect(copyableCode("$ npm ci\nadded 3 packages", "bash")).toBe("$ npm ci\nadded 3 packages");
+    expect(copyableCode("$ not a prompt", "ts")).toBe("$ not a prompt");
   });
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CopyButton } from "./components.tsx";
 
 // ---------------------------------------------------------------- Markdown
 
@@ -33,17 +34,14 @@ export function Markdown({
   const inline = (t: string) => renderInline(t, { onLink, onOpen });
   while (i < lines.length) {
     const line = lines[i] as string;
-    if (/^\s*```/.test(line)) {
+    const fence = /^\s*```\s*([\w+-]*)/.exec(line);
+    if (fence) {
       const code: string[] = [];
       i++;
       while (i < lines.length && !/^\s*```/.test(lines[i] as string))
         code.push(lines[i++] as string);
       i++;
-      out.push(
-        <pre key={out.length} className="pre">
-          {code.join("\n")}
-        </pre>,
-      );
+      out.push(<CodeBlock key={out.length} code={code.join("\n")} lang={fence[1] ?? ""} />);
       continue;
     }
     const h = /^(#{1,6})\s+(.*)$/.exec(line);
@@ -229,4 +227,30 @@ function renderInline(text: string, { onLink, onOpen }: MarkdownOptions): ReactN
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
+}
+
+const SHELL = /^(bash|sh|shell|zsh|console|terminal|powershell|pwsh|ps1?|cmd|bat|fish)$/i;
+const PROMPT = /^(\$|>|PS [^>]*>|PS>)\s/;
+
+/** Text to copy from a block: shell blocks lose their "$ " / "PS> " prompts when every line has one. */
+export function copyableCode(code: string, lang: string): string {
+  if (!SHELL.test(lang)) return code;
+  const lines = code.split("\n");
+  return lines.every((l) => !l.trim() || PROMPT.test(l))
+    ? lines.map((l) => l.replace(PROMPT, "")).join("\n")
+    : code;
+}
+
+/** A fenced code block with its language and a copy button ("Copy command" for shell blocks). */
+export function CodeBlock({ code, lang = "" }: { code: string; lang?: string }) {
+  return (
+    <div className="code-block">
+      {lang && <span className="code-lang">{lang}</span>}
+      <pre className="pre">{code}</pre>
+      <CopyButton
+        text={copyableCode(code, lang)}
+        label={SHELL.test(lang) ? "Copy command" : "Copy code"}
+      />
+    </div>
+  );
 }

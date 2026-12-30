@@ -11,7 +11,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.ts";
-import { ago, ErrorAlert, Field, Icon, Sheet, Spinner, useToast } from "../components.tsx";
+import {
+  ago,
+  CopyButton,
+  ErrorAlert,
+  Field,
+  Icon,
+  Sheet,
+  Spinner,
+  useToast,
+} from "../components.tsx";
 import { Markdown } from "../markdown.tsx";
 import { Xterm } from "./Box.tsx";
 import { ModelSelect, modelHint, modelName, sessionModel, useAgentModels } from "./Models.tsx";
@@ -380,12 +389,18 @@ function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Q
           <summary>
             <span className="tool-kind mono">{String(d.kind ?? "tool")}</span>
             <span className="ellipsis">{String(d.title ?? "Tool")}</span>
+            {d.kind === "execute" && d.title ? (
+              <CopyButton text={String(d.title)} label="Copy command" />
+            ) : null}
             <span className={`pill ${TOOL_STATUS[status] ?? "pill-stopped"}`}>
               {status.replace("_", " ")}
             </span>
           </summary>
           {d.text ? (
-            <pre className="pre">{String(d.text)}</pre>
+            <div className="code-block">
+              <pre className="pre">{String(d.text)}</pre>
+              <CopyButton text={String(d.text)} label="Copy output" />
+            </div>
           ) : (
             <span className="small muted">No output.</span>
           )}
