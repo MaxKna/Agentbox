@@ -418,8 +418,8 @@ function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Q
         <div className="msg msg-user">
           <Markdown text={String(d.text ?? "")} />
           <span className="msg-by">
-            <span>{d.by === "agentbox" ? "agentbox" : String(d.by ?? "")}</span>
             <MessageTime at={e.at} />
+            <span>{d.by === "agentbox" ? "agentbox" : String(d.by ?? "")}</span>
           </span>
         </div>
       );

@@ -1355,7 +1355,8 @@ select.input {
   opacity: 0;
   transition: opacity 0.15s;
 }
-.msg-by > .msg-at:not(:first-child)::before {
+/* The time comes first, so the hidden time doesn't push the sender away from the edge. */
+.msg-by > .msg-at:not(:last-child)::after {
   content: " · ";
 }
 .msg:hover .msg-at,
