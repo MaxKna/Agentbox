@@ -501,6 +501,8 @@ export const sessionSchema = z
     error: z.string().nullable(),
     openQuestions: z.number().int(),
     queued: z.number().int(),
+    /** Messages waiting for the current turn, oldest first; they enter the transcript when they start. */
+    waiting: z.array(z.object({ text: z.string(), by: z.string() })),
     createdAt: z.string(),
     lastActivityAt: z.string(),
   })

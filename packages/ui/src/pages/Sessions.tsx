@@ -575,6 +575,15 @@ function Chat({ s }: { s: Session }) {
             {s.state === "starting" ? "Starting the agent" : "Working"}
           </div>
         )}
+        {s.waiting.map((w, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the queue has no ids and only changes at its ends
+          <div key={i} className="msg msg-user msg-waiting">
+            <Markdown text={w.text} />
+            <span className="msg-by">
+              {w.by} · {i === 0 ? "next" : "waits"}
+            </span>
+          </div>
+        ))}
       </div>
       <form className="chat-input" onSubmit={submit}>
         <textarea
@@ -601,11 +610,6 @@ function Chat({ s }: { s: Session }) {
             <Icon name="send" size={16} /> {busy ? "Queue" : "Send"}
           </button>
         </div>
-        {s.queued > 0 && (
-          <span className="small muted">
-            {s.queued} {s.queued === 1 ? "message waits" : "messages wait"} for the current turn.
-          </span>
-        )}
       </form>
     </>
   );

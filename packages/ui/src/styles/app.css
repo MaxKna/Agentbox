@@ -1342,6 +1342,10 @@ select.input {
   font-size: 10.5px;
   color: var(--muted);
 }
+.msg-waiting {
+  opacity: 0.6;
+  border-style: dashed;
+}
 .msg-agent {
   padding: 2px 2px 2px 14px;
   border-left: 2px solid var(--accent);

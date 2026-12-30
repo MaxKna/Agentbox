@@ -51,7 +51,8 @@ const notRunning = () => new HttpError(409, "box_not_running", "The box is not r
  */
 export class Links {
   private links = new Map<string, Link>();
-  private queues = new Map<string, string[]>();
+  /** Messages that wait for the current turn; they enter the transcript when they start. */
+  private queues = new Map<string, { text: string; by: string }[]>();
   private nextCh = 1;
 
   constructor(
@@ -60,7 +61,7 @@ export class Links {
     private questions: Questions,
     private agents: Agents,
   ) {
-    sessions.queuedOf = (id) => this.queues.get(id)?.length ?? 0;
+    sessions.waitingOf = (id) => this.queues.get(id) ?? [];
     questions.onAnswered = (q, request) => {
       if (!q.session || request?.includes(":knowledge:")) return;
       const project = q.project;
@@ -76,7 +77,7 @@ export class Links {
       if (!q.blocking && q.answer) {
         const label = q.options.find((o) => o.id === q.answer?.option)?.label;
         const answer = [label, q.answer.text].filter(Boolean).join(" – ");
-        this.enqueue(q.session, `Answer to your question "${q.text}": ${answer}`);
+        this.enqueue(q.session, `Answer to your question "${q.text}": ${answer}`, "agentbox");
       }
     };
   }
@@ -209,26 +210,38 @@ export class Links {
         "The session is open in the terminal; take it back first",
       );
     }
-    this.sessions.add(id, "user", { text, by: actor.name });
     record(this.db, actor, "session.prompt", r.projectId, { session: id, length: text.length });
-    this.enqueue(id, text, true);
+    this.enqueue(id, text, actor.name);
   }
 
-  private enqueue(id: string, text: string, shown = false): void {
+  private enqueue(id: string, text: string, by: string): void {
     const r = this.sessions.row(id);
-    if (!shown) this.sessions.add(id, "user", { text, by: "agentbox" });
     const busy = r.state === "working" || r.state === "starting";
     if (busy || !this.connected(r.projectId) || r.state === "terminal") {
       const q = this.queues.get(id) ?? [];
-      q.push(text);
+      q.push({ text, by });
       this.queues.set(id, q);
-      this.sessions.setState(id, r.state as never);
+      this.sessions.touch(id);
       return;
     }
-    this.start(id, text);
+    this.start(id, text, by);
   }
 
-  private start(id: string, text: string): void {
+  /** Drops the waiting messages and says so in the transcript. */
+  private drop(id: string): void {
+    const n = this.queues.get(id)?.length ?? 0;
+    this.queues.delete(id);
+    if (n) {
+      this.sessions.add(id, "system", {
+        text: n === 1 ? "A waiting message was dropped." : `${n} waiting messages were dropped.`,
+      });
+    }
+  }
+
+  private start(id: string, text: string, by: string): void {
+    // In the transcript only now, so a queued message never lands in the middle of the
+    // running answer and the answer to it starts a new block.
+    this.sessions.add(id, "user", { text, by });
     const r = this.sessions.row(id);
     if (r.state === "stopped" || r.state === "error") {
       this.send(r.projectId, { t: "open", session: this.linkSession(id) });
@@ -241,7 +254,7 @@ export class Links {
 
   cancel(id: string, actor: Actor): void {
     const r = this.sessions.row(id);
-    this.queues.delete(id);
+    this.drop(id);
     this.send(r.projectId, { t: "cancel", session: id });
     for (const q of this.questions.list({ session: id, state: "open" })) {
       if (q.blocking) this.questions.cancel(q.id);
@@ -262,7 +275,7 @@ export class Links {
 
   stop(id: string, actor: Actor): void {
     const r = this.sessions.row(id);
-    this.queues.delete(id);
+    this.drop(id);
     this.send(r.projectId, { t: "close", session: id });
     this.sessions.setState(id, "stopped");
     record(this.db, actor, "session.stop", r.projectId, { session: id });
@@ -294,7 +307,7 @@ export class Links {
     const q = this.queues.get(id);
     const next = q?.shift();
     if (q && !q.length) this.queues.delete(id);
-    if (next !== undefined) this.start(id, next);
+    if (next !== undefined) this.start(id, next.text, next.by);
   }
 
   // ---- tunnels (desktop)

@@ -62,7 +62,11 @@ const short = (t: string, n = 200) => (t.length > n ? `${t.slice(0, n - 1)}…` 
 
 export class Sessions {
   /** Prompts waiting for the agent to finish its turn; set by the box links. */
-  queuedOf: (id: string) => number = () => 0;
+  waitingOf: (id: string) => { text: string; by: string }[] = () => [];
+  /** Tells watchers that the session changed outside the database (its queue). */
+  touch(id: string): void {
+    this.changed(id);
+  }
   /** An agent process ended with an error. */
   onError: (s: Session) => void = () => {};
   /** Any change of a session's state (tasks follow their session). */
@@ -88,7 +92,8 @@ export class Sessions {
       lastText: r.lastText,
       error: r.error,
       openQuestions: open.get(r.id) ?? 0,
-      queued: this.queuedOf(r.id),
+      queued: this.waitingOf(r.id).length,
+      waiting: this.waitingOf(r.id),
       createdAt: r.createdAt,
       lastActivityAt: r.lastActivityAt,
     };

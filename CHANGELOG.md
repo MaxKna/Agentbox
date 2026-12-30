@@ -65,6 +65,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
   sign in with Antigravity (Google moved them there in June 2026); Gemini CLI keeps working with
   a Gemini Code Assist licence or a Gemini API key.
 
+### Fixed
+
+- Messages sent while the agent works no longer land in the middle of its answer: they wait
+  below the transcript (dimmed, "next" or "waits") and enter it when their turn starts, so each
+  answer stays its own block. Stopping or cancelling a session notes how many waiting messages
+  were dropped. Sessions in the API carry the waiting messages as `waiting`.
+
 ## [1.0.0-rc.4] - 2026-12-06 – “Zealous Zebra”
 
 The fourth release candidate: VS Code on your computer and in the browser, a review of the changes

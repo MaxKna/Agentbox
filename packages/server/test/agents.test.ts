@@ -116,6 +116,27 @@ describe("agents and sessions", () => {
     expect(after.lastText).toContain("Done.");
   });
 
+  test("a queued message waits outside the transcript and starts its own turn", async () => {
+    const sess = await sessionNamed("demo");
+    await ctx.s.call("POST", `/api/v1/sessions/${sess.id}/prompt`, { text: "First question" });
+    const r = await ctx.s.call("POST", `/api/v1/sessions/${sess.id}/prompt`, {
+      text: "Second question",
+    });
+    expect(r.data.waiting).toEqual([{ text: "Second question", by: expect.any(String) }]);
+    expect((await events(sess.id)).some((e) => e.data.text === "Second question")).toBe(false);
+
+    const ev = await idle(sess.id, (e) => {
+      const i = e.findIndex((x) => x.data.text === "Second question");
+      return i >= 0 && e.slice(i).some((x) => x.kind === "agent");
+    });
+    const first = ev.findIndex((e) => e.data.text === "First question");
+    const second = ev.findIndex((e) => e.data.text === "Second question");
+    // The first answer is complete before the second question; each answer is its own block.
+    expect(ev.slice(first, second).some((e) => e.kind === "agent")).toBe(true);
+    expect(ev.slice(second).filter((e) => e.kind === "agent")).toHaveLength(1);
+    expect((await ctx.s.call("GET", `/api/v1/sessions/${sess.id}`)).data.waiting).toEqual([]);
+  });
+
   test("models: reported by the agent, chosen per session, switched while it runs", async () => {
     const sess = await sessionNamed("demo");
     const current = async (id: string) =>
