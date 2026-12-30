@@ -385,6 +385,19 @@ function Markdown({ text }: { text: string }) {
   );
 }
 
+/** The API takes about 10 MB per file. */
+const MAX_ATTACHMENT = 10 * 1024 * 1024;
+
+/** A file's bytes as base64, without the data-URL prefix. */
+function base64(f: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => reject(r.error ?? new Error("Could not read the file"));
+    r.readAsDataURL(f);
+  });
+}
+
 const TOOL_STATUS: Record<string, string> = {
   pending: "pill-stopped",
   in_progress: "pill-accent",
@@ -552,6 +565,28 @@ function Chat({ s }: { s: Session }) {
     e?.preventDefault();
     if (text.trim() && !send.isPending) send.mutate(text);
   };
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(0);
+  /** Stores files in the box and writes their paths into the message, one per line. */
+  const attach = async (files: Iterable<File>) => {
+    for (const f of files) {
+      if (f.size > MAX_ATTACHMENT) {
+        toast(`${f.name} is larger than 10 MB`, true);
+        continue;
+      }
+      setUploading((n) => n + 1);
+      try {
+        const name =
+          f.name || `pasted-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.png`;
+        const r = await api.upload(s.project, name, await base64(f));
+        setText((t) => `${t}${t && !t.endsWith("\n") ? "\n" : ""}Attached: ${r.path}\n`);
+      } catch (e) {
+        toast(`${f.name}: ${(e as Error).message}`, true);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  };
   const busy = s.state === "working" || s.state === "starting";
 
   return (
@@ -576,7 +611,18 @@ function Chat({ s }: { s: Session }) {
           </div>
         )}
       </div>
-      <form className="chat-input" onSubmit={submit}>
+      <form
+        className="chat-input"
+        onSubmit={submit}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          void attach(e.dataTransfer.files);
+        }}
+      >
         <textarea
           className="area"
           rows={2}
@@ -584,6 +630,12 @@ function Chat({ s }: { s: Session }) {
           placeholder={`Message ${s.name}`}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files];
+            if (!files.length) return;
+            e.preventDefault();
+            void attach(files);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -592,6 +644,25 @@ function Chat({ s }: { s: Session }) {
           }}
         />
         <div className="chat-actions">
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files) void attach([...e.target.files]);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="btn chat-attach"
+            title="Attach files (or drop or paste them here): they go into the box, the message gets their path"
+            disabled={uploading > 0}
+            onClick={() => fileInput.current?.click()}
+          >
+            {uploading > 0 ? <Spinner /> : <Icon name="attach" size={16} />} Attach
+          </button>
           {busy && (
             <button type="button" className="btn" onClick={() => cancel.mutate()}>
               <Icon name="stop" size={16} /> Stop

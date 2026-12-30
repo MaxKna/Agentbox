@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Daemon, fakeAgentCommand } from "@agentbox/boxd";
@@ -398,6 +398,23 @@ describe("agents and sessions", () => {
     await s.call("PATCH", "/api/v1/projects/demo", {
       desktop: { enabled: false, rustdesk: false, resolution: "1600x900" },
     });
+  });
+
+  test("uploads: a file goes into the box's ~/uploads, the path comes back and is recorded", async () => {
+    const { s, dir } = ctx;
+    const data = Buffer.from("PNG-bytes").toString("base64");
+    const r = await s.call("POST", "/api/v1/projects/demo/uploads", { name: "../shot.png", data });
+    expect(r.status).toBe(201);
+    expect(r.data.size).toBe(9);
+    expect(r.data.path.startsWith(join(dir, "uploads"))).toBe(true);
+    expect(r.data.path.endsWith("/shot.png")).toBe(true);
+    expect(readFileSync(r.data.path, "utf8")).toBe("PNG-bytes");
+    const bad = await s.call("POST", "/api/v1/projects/demo/uploads", {
+      name: "x",
+      data: "not base64!",
+    });
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify((await s.call("GET", "/api/v1/audit")).data)).toContain("box.upload");
   });
 
   test("the desktop's clipboard: read and set through the box, set ones recorded", async () => {

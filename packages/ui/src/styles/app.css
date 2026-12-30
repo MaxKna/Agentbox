@@ -1460,6 +1460,9 @@ select.input {
   justify-content: flex-end;
   gap: 8px;
 }
+.chat-attach {
+  margin-right: auto;
+}
 .session-foot {
   padding: 8px 0 24px;
 }

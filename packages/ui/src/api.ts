@@ -377,6 +377,12 @@ export const api = {
     request<RustDeskSettingsInfo>("PUT", "/api/v1/settings/rustdesk", r),
   setRustdeskPassword: (value: string) =>
     request<RustDeskSettingsInfo>("PUT", "/api/v1/settings/rustdesk/password", { value }),
+  /** Puts a file into the running box (~/uploads/...) and says where it went. */
+  upload: (project: string, name: string, data: string) =>
+    request<{ path: string; size: number }>("POST", `/api/v1/projects/${enc(project)}/uploads`, {
+      name,
+      data,
+    }),
   desktopClipboard: (id: string) =>
     request<{ text: string }>("GET", `/api/v1/projects/${enc(id)}/desktop/clipboard`),
   setDesktopClipboard: (id: string, text: string) =>

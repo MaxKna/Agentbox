@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ### Highlights
 
+- **Attachments in the chat:** attach, drop or paste files (screenshots, logs); they go into the
+  box and the message points the agent at them.
 - **Search by meaning:** with an embedding API of your choice (OpenAI, Mistral, Ollama, …) in
   Settings › General, knowledge search also finds notes that say the same in other words.
 - **Knowledge:** agents keep what they learn in Markdown vaults that outlive their sessions: a
@@ -20,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ### Added
 
+- Session chat: attach files with the new Attach button, by dropping them on the message box or by
+  pasting (screenshots). Each file (up to 10 MB) is stored in the box under `~/uploads/YYYY-MM-DD/`
+  without overwriting an earlier one, and an `Attached: <path>` line goes into the message, so it
+  works with every agent. `POST /api/v1/projects/{id}/uploads` does the same for API clients; each
+  upload is in the audit log.
 - Embeddings (optional, Settings › General): an OpenAI-compatible embedding API (base URL, model,
   key, vector size) embeds note sections in the background; knowledge search merges search by
   meaning with full text and marks what it found by meaning, for people, agents and Ctrl+K.

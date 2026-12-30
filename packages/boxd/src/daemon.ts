@@ -44,6 +44,7 @@ import {
   writeInstructions,
 } from "./setup.ts";
 import { runSteps, type StepRun } from "./setup-steps.ts";
+import { saveUpload } from "./uploads.ts";
 import { VsCodeServer } from "./vscode.ts";
 
 export interface DaemonOptions {
@@ -424,6 +425,8 @@ export class Daemon {
         return this.exec(r);
       case "clipboard":
         return this.clipboard(r.text);
+      case "upload":
+        return saveUpload(this.opts.paths.home, r.name, r.data);
       case "git.changes": {
         const src = this.src();
         return Promise.all(r.repos.map((ref) => changes.repoChanges(src, ref, r.against)));

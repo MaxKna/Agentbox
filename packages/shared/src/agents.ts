@@ -721,6 +721,8 @@ export type BoxRequest =
   | { op: "ports" }
   /** The desktop's clipboard: reads it, or sets it to `text` first. Answers `{ text }`. */
   | { op: "clipboard"; text?: string }
+  /** A file the user attached in the chat, base64; the box stores it under ~/uploads. */
+  | { op: "upload"; name: string; data: string }
   | {
       op: "screenshot";
       port: number;

@@ -452,6 +452,51 @@ export function agentRoutes(app: OpenAPIHono<Env>, s: AgentServices) {
     },
   );
 
+  /** About 10 MB per file: the link to the box carries it as one message. */
+  const MAX_UPLOAD = 10 * 1024 * 1024;
+  const uploadSchema = z
+    .object({
+      name: z.string().min(1).max(200).describe("File name, folders are dropped"),
+      data: z
+        .string()
+        .max(Math.ceil(MAX_UPLOAD / 3) * 4)
+        .regex(/^[A-Za-z0-9+/]*={0,2}$/)
+        .describe("The file's bytes, base64 (at most 10 MB)"),
+    })
+    .meta({ id: "UploadRequest" });
+  const uploadedSchema = z
+    .object({
+      path: z.string().describe("Where the file is in the box, to hand to an agent"),
+      size: z.number().int(),
+    })
+    .meta({ id: "Upload" });
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/v1/projects/{id}/uploads",
+      tags: ["Agents"],
+      summary: "Puts a file into the running box (under ~/uploads) so an agent can read it",
+      description:
+        "For attachments in the chat: the file lands in ~/uploads/YYYY-MM-DD/ in the box, an " +
+        "existing one is never overwritten, and the answer says where it went. The box must run.",
+      request: { params: idParam, ...body(uploadSchema) },
+      responses: { 201: json(uploadedSchema, "Stored in the box"), ...errors },
+    }),
+    async (c) => {
+      const id = c.req.valid("param").id;
+      projects.get(id);
+      const { name, data } = c.req.valid("json");
+      const r = await links.request<{ path: string; size: number }>(
+        id,
+        { op: "upload", name, data },
+        60_000,
+      );
+      record(s.db, c.get("actor"), "box.upload", id, { path: r.path, size: r.size });
+      return c.json(r, 201);
+    },
+  );
+
   // ---- sessions
 
   app.openapi(
