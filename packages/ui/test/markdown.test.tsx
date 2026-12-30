@@ -72,3 +72,19 @@ describe("code blocks", () => {
     expect(copyableCode("$ not a prompt", "ts")).toBe("$ not a prompt");
   });
 });
+
+describe("fences", () => {
+  test("a block nested with the same fence stays inside", () => {
+    const src =
+      "```markdown\n# Prompt\n\nLay them out:\n\n```text\nportraits/\n  hitler.webp\n```\n\n3. Format: WebP\n```\n\nafter";
+    const out = html(src);
+    expect(out.match(/<pre/g)?.length).toBe(1);
+    expect(out).toContain("3. Format: WebP");
+    expect(out).toContain("<p>after</p>");
+  });
+  test("longer and tilde fences, unclosed block", () => {
+    expect(html("````\n```\ninner\n```\n````").match(/<pre/g)?.length).toBe(1);
+    expect(html("~~~\na\n~~~\n\nb")).toContain("<p>b</p>");
+    expect(html("```\nopen")).toContain("open");
+  });
+});

@@ -14,7 +14,29 @@ export type MarkdownOptions = {
 const LIST = /^\s*([-*+]|\d+[.)])\s+/;
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
 const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
-const BLOCK_START = /^(#{1,6}\s|```|>|\s*([-*+]|\d+[.)])\s)/;
+const BLOCK_START = /^(#{1,6}\s|\s{0,3}(```|~~~)|>|\s*([-*+]|\d+[.)])\s)/;
+const FENCE_OPEN = /^\s{0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/;
+
+/**
+ * Index of the line that closes a fence opened with `marker`, or lines.length.
+ * As in CommonMark, only a bare fence of the same kind and at least the same length closes it, so
+ * "```text" never does. Agents often nest a block in a block with the same fence (a prompt that
+ * contains a file listing); an inner fence with an info string therefore opens a level that the
+ * next bare fence closes instead of the outer block.
+ */
+export function fenceEnd(lines: string[], from: number, marker: string): number {
+  const ch = marker[0] as string;
+  let depth = 0;
+  for (let j = from; j < lines.length; j++) {
+    const m = /^\s{0,3}(`{3,}|~{3,})\s*(\S*)\s*$/.exec(lines[j] as string);
+    if (!m || (m[1] as string)[0] !== ch || (m[1] as string).length < marker.length) continue;
+    if (m[2]) {
+      if ((m[1] as string).length === marker.length) depth++;
+    } else if (depth > 0) depth--;
+    else return j;
+  }
+  return lines.length;
+}
 
 /**
  * Markdown rendered without any HTML from the text: headings, lists, quotes, code, rules, tables,
@@ -34,14 +56,14 @@ export function Markdown({
   const inline = (t: string) => renderInline(t, { onLink, onOpen });
   while (i < lines.length) {
     const line = lines[i] as string;
-    const fence = /^\s*```\s*([\w+-]*)/.exec(line);
+    const fence = FENCE_OPEN.exec(line);
     if (fence) {
-      const code: string[] = [];
       i++;
-      while (i < lines.length && !/^\s*```/.test(lines[i] as string))
-        code.push(lines[i++] as string);
-      i++;
-      out.push(<CodeBlock key={out.length} code={code.join("\n")} lang={fence[1] ?? ""} />);
+      const end = fenceEnd(lines, i, fence[1] as string);
+      out.push(
+        <CodeBlock key={out.length} code={lines.slice(i, end).join("\n")} lang={fence[2] ?? ""} />,
+      );
+      i = end + 1;
       continue;
     }
     const h = /^(#{1,6})\s+(.*)$/.exec(line);

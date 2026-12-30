@@ -654,6 +654,9 @@ button.chip[aria-pressed="true"] {
 }
 .code-block > .pre {
   padding-right: 48px;
+  /* Long lines (prompts, prose in a block) wrap instead of scrolling sideways; copying is unaffected. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .code-block > .copy-btn,
 .tool-row .copy-btn {

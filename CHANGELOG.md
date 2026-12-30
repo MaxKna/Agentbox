@@ -70,6 +70,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 - Session chat and notes: code blocks show their language and a copy button ("Copy command" for
   shell blocks, without the `$ ` prompts); tool output and the command of a shell tool can be copied
   too. Copying works over plain HTTP as well.
+- Code blocks: a fence with a language ("```text") no longer ends the block it sits in, so a prompt
+  that contains its own code block stays one block; `~~~` and longer fences work; long lines wrap.
 - Gemini CLI: the note in Settings › Agents says that Google AI Pro, Ultra and free accounts now
   sign in with Antigravity (Google moved them there in June 2026); Gemini CLI keeps working with
   a Gemini Code Assist licence or a Gemini API key.
