@@ -61,6 +61,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ### Changed
 
+- Session chat: the message box grows with what you type, up to 40% of the window, then
+  scrolls.
 - Gemini CLI: the note in Settings › Agents says that Google AI Pro, Ultra and free accounts now
   sign in with Antigravity (Google moved them there in June 2026); Gemini CLI keeps working with
   a Gemini Code Assist licence or a Gemini API key.

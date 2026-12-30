@@ -14,6 +14,7 @@ import {
   Fragment,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -522,6 +523,15 @@ function Chat({ s }: { s: Session }) {
     [questions.data],
   );
   const [text, setText] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
+  // The message box grows with what is typed, up to its max-height, then scrolls.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measure again when the text changes
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [text]);
   const atBottom = useRef(true);
   useEffect(() => {
     const onScroll = () => {
@@ -578,6 +588,7 @@ function Chat({ s }: { s: Session }) {
       </div>
       <form className="chat-input" onSubmit={submit}>
         <textarea
+          ref={input}
           className="area"
           rows={2}
           aria-label="Message"

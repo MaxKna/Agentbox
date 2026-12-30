@@ -1451,8 +1451,11 @@ select.input {
   background: linear-gradient(to bottom, transparent, var(--bg) 18px);
 }
 .chat-input .area {
-  resize: vertical;
+  /* Grows with its text (Sessions.tsx), so no handle; long messages scroll inside. */
+  resize: none;
   min-height: 64px;
+  max-height: 40vh;
+  overflow-y: auto;
   background: var(--surface);
 }
 .chat-actions {
