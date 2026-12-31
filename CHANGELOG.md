@@ -24,8 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 - Session chat: attach files with the new Attach button, by dropping them on the message box or by
   pasting (screenshots). Each file (up to 10 MB) is stored in the box under `~/uploads/YYYY-MM-DD/`
-  without overwriting an earlier one, and an `Attached: <path>` line goes into the message, so it
-  works with every agent. `POST /api/v1/projects/{id}/uploads` does the same for API clients; each
+  without overwriting an earlier one. Until the message is sent the files show as chips above the
+  message box (thumbnail for images, size, remove button); the sent message carries an
+  `Attached: <path>` line per file, so it works with every agent, and the transcript shows those
+  lines as chips again. `POST /api/v1/projects/{id}/uploads` does the same for API clients; each
   upload is in the audit log.
 - Embeddings (optional, Settings › General): an OpenAI-compatible embedding API (base URL, model,
   key, vector size) embeds note sections in the background; knowledge search merges search by

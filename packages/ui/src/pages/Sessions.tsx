@@ -388,6 +388,68 @@ function Markdown({ text }: { text: string }) {
 /** The API takes about 10 MB per file. */
 const MAX_ATTACHMENT = 10 * 1024 * 1024;
 
+/** A file the message will carry; `path` is set once it is stored in the box. */
+type Attachment = { key: string; name: string; size: number; path?: string; preview?: string };
+
+const ATTACHED = "Attached: ";
+
+function fileSize(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Splits a user message into its text and the attachment lines the chat appended to it. */
+export function splitAttachments(text: string): { text: string; paths: string[] } {
+  const lines = text.split("\n");
+  const paths: string[] = [];
+  while (lines.length && (lines.at(-1)?.startsWith(ATTACHED) || lines.at(-1)?.trim() === "")) {
+    const l = lines.pop() as string;
+    if (l.startsWith(ATTACHED)) paths.unshift(l.slice(ATTACHED.length).trim());
+  }
+  return paths.length ? { text: lines.join("\n"), paths } : { text, paths };
+}
+
+function AttachmentChip({
+  name,
+  title,
+  detail,
+  preview,
+  pending,
+  onRemove,
+}: {
+  name: string;
+  title?: string;
+  detail?: string;
+  preview?: string;
+  pending?: boolean;
+  onRemove?: () => void;
+}) {
+  return (
+    <span className="attachment" title={title ?? name}>
+      {preview ? (
+        <img className="attachment-thumb" src={preview} alt="" />
+      ) : pending ? (
+        <Spinner />
+      ) : (
+        <Icon name="attach" size={14} />
+      )}
+      <span className="attachment-name">{name}</span>
+      {detail && <span className="attachment-detail">{detail}</span>}
+      {onRemove && (
+        <button
+          type="button"
+          className="attachment-remove"
+          aria-label={`Remove ${name}`}
+          onClick={onRemove}
+        >
+          <Icon name="close" size={12} stroke={2} />
+        </button>
+      )}
+    </span>
+  );
+}
+
 /** A file's bytes as base64, without the data-URL prefix. */
 function base64(f: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -405,13 +467,29 @@ const TOOL_STATUS: Record<string, string> = {
   failed: "pill-bad",
 };
 
+function UserText({ text }: { text: string }) {
+  const m = splitAttachments(text);
+  return (
+    <>
+      {m.text.trim() && <Markdown text={m.text} />}
+      {m.paths.length > 0 && (
+        <div className="attachments">
+          {m.paths.map((p) => (
+            <AttachmentChip key={p} name={p.split("/").pop() ?? p} title={p} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function EventView({ e, questions }: { e: SessionEvent; questions: Map<number, Question> }) {
   const d = e.data as Record<string, unknown>;
   switch (e.kind) {
     case "user":
       return (
         <div className="msg msg-user">
-          <Markdown text={String(d.text ?? "")} />
+          <UserText text={String(d.text ?? "")} />
           <span className="msg-by">{d.by === "agentbox" ? "agentbox" : String(d.by ?? "")}</span>
         </div>
       );
@@ -552,6 +630,10 @@ function Chat({ s }: { s: Session }) {
     mutationFn: (t: string) => api.prompt(s.id, t),
     onSuccess: (x) => {
       setText("");
+      setFiles((fs) => {
+        for (const f of fs) if (f.preview) URL.revokeObjectURL(f.preview);
+        return [];
+      });
       qc.setQueryData(["session", s.id], x);
       atBottom.current = true;
     },
@@ -561,29 +643,42 @@ function Chat({ s }: { s: Session }) {
     mutationFn: () => api.cancelSession(s.id),
     onSuccess: (x) => qc.setQueryData(["session", s.id], x),
   });
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const uploading = files.some((f) => !f.path);
+  const canSend = (text.trim() !== "" || files.length > 0) && !uploading && !send.isPending;
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
-    if (text.trim() && !send.isPending) send.mutate(text);
+    if (!canSend) return;
+    // The agent reads the files by path: one line per attachment after the text.
+    const lines = files.map((f) => `${ATTACHED}${f.path}`).join("\n");
+    send.mutate(lines ? `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${lines}` : text);
   };
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(0);
-  /** Stores files in the box and writes their paths into the message, one per line. */
-  const attach = async (files: Iterable<File>) => {
-    for (const f of files) {
+  const removeFile = (key: string) =>
+    setFiles((fs) =>
+      fs.filter((f) => {
+        if (f.key === key && f.preview) URL.revokeObjectURL(f.preview);
+        return f.key !== key;
+      }),
+    );
+  /** Stores files in the box right away; the message carries them as chips until it is sent. */
+  const attach = async (list: Iterable<File>) => {
+    for (const f of list) {
       if (f.size > MAX_ATTACHMENT) {
         toast(`${f.name} is larger than 10 MB`, true);
         continue;
       }
-      setUploading((n) => n + 1);
+      const name =
+        f.name || `pasted-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.png`;
+      const key = `${name}-${Math.random().toString(36).slice(2)}`;
+      const preview = f.type.startsWith("image/") ? URL.createObjectURL(f) : undefined;
+      setFiles((fs) => [...fs, { key, name, size: f.size, preview }]);
       try {
-        const name =
-          f.name || `pasted-${new Date().toISOString().slice(11, 19).replaceAll(":", "")}.png`;
         const r = await api.upload(s.project, name, await base64(f));
-        setText((t) => `${t}${t && !t.endsWith("\n") ? "\n" : ""}Attached: ${r.path}\n`);
+        setFiles((fs) => fs.map((x) => (x.key === key ? { ...x, path: r.path } : x)));
       } catch (e) {
-        toast(`${f.name}: ${(e as Error).message}`, true);
-      } finally {
-        setUploading((n) => n - 1);
+        toast(`${name}: ${(e as Error).message}`, true);
+        removeFile(key);
       }
     }
   };
@@ -623,6 +718,21 @@ function Chat({ s }: { s: Session }) {
           void attach(e.dataTransfer.files);
         }}
       >
+        {files.length > 0 && (
+          <div className="attachments">
+            {files.map((f) => (
+              <AttachmentChip
+                key={f.key}
+                name={f.name}
+                title={f.path ?? `${f.name} (uploading)`}
+                detail={fileSize(f.size)}
+                preview={f.preview}
+                pending={!f.path}
+                onRemove={() => removeFile(f.key)}
+              />
+            ))}
+          </div>
+        )}
         <textarea
           className="area"
           rows={2}
@@ -657,18 +767,17 @@ function Chat({ s }: { s: Session }) {
           <button
             type="button"
             className="btn chat-attach"
-            title="Attach files (or drop or paste them here): they go into the box, the message gets their path"
-            disabled={uploading > 0}
+            title="Attach files (or drop or paste them here): they are stored in the box and the agent gets their path"
             onClick={() => fileInput.current?.click()}
           >
-            {uploading > 0 ? <Spinner /> : <Icon name="attach" size={16} />} Attach
+            <Icon name="attach" size={16} /> Attach
           </button>
           {busy && (
             <button type="button" className="btn" onClick={() => cancel.mutate()}>
               <Icon name="stop" size={16} /> Stop
             </button>
           )}
-          <button type="submit" className="btn btn-p" disabled={!text.trim() || send.isPending}>
+          <button type="submit" className="btn btn-p" disabled={!canSend}>
             <Icon name="send" size={16} /> {busy ? "Queue" : "Send"}
           </button>
         </div>

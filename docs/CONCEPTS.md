@@ -14,8 +14,8 @@ Five areas, on desktop as a sidebar and on phones as a bottom tab bar:
 - **Sessions:** every agent session, grouped by project, sortable per group (recent / A–Z) and
   filterable (all / needs you / working). A session opens as a classic chat (input at the bottom,
   history scrolling above) or as its terminal. Files attached in the chat (button, drop or paste,
-  up to 10 MB each) go into the box under `~/uploads/YYYY-MM-DD/`, and the message gets their path,
-  so any agent can read them.
+  up to 10 MB each) go into the box under `~/uploads/YYYY-MM-DD/` and show as chips until the
+  message is sent; the message then carries their paths, so any agent can read them.
 - **Tasks:** the tasks of every project, open ones first.
 - **Monitor:** host (CPU, memory, disk, checks), containers (status, limits, restarts, leases, logs),
   agent processes (working, idle, needs you, stalled, error) and the audit log.
