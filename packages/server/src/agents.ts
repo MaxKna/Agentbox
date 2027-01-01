@@ -50,6 +50,20 @@ const slug = (s: string) =>
 /** Vault scope of a box's own secrets (token, RustDesk password). */
 export const boxScope = (project: string) => `box:${project}`;
 
+/**
+ * Files that tools refuse when others can read them: everything in ~/.ssh and private keys by
+ * name (id_ed25519, deploy.key, cert.pem). They are written 0600 even when typed in as plain text.
+ */
+export function privateFile(path: string): boolean {
+  const name = path.split("/").pop() ?? "";
+  return (
+    path.split("/").includes(".ssh") ||
+    /^id_[a-z0-9_-]+$/i.test(name) ||
+    /\.(key|pem|p12|pfx)$/i.test(name) ||
+    /(^|[._-])(private|deploy)[._-]?key$/i.test(name)
+  );
+}
+
 export class Agents {
   /** Agent plugins for a box (set by the app). */
   pluginsOf: (project: string, enabled: (a: AgentId) => boolean) => BoxConfig["plugins"] = () => [];
@@ -466,7 +480,11 @@ export class Agents {
         const v = this.projects.secretValue(projectId, f.secret);
         if (v !== null) files.push({ path: f.path, content: v, mode: 0o600 });
       } else {
-        files.push({ path: f.path, content: f.content ?? "", mode: 0o644 });
+        files.push({
+          path: f.path,
+          content: f.content ?? "",
+          mode: privateFile(f.path) ? 0o600 : 0o644,
+        });
       }
     }
     return {

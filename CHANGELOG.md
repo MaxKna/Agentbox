@@ -65,6 +65,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
   sign in with Antigravity (Google moved them there in June 2026); Gemini CLI keeps working with
   a Gemini Code Assist licence or a Gemini API key.
 
+### Fixed
+
+- Files from Instructions & files that hold keys are written with mode 0600 even when typed in as
+  plain text: everything under `~/.ssh/` and names like `id_ed25519`, `*.key`, `*.pem` or
+  `deploy_key`. Before, only secret-backed files were, and ssh refused such keys as unprotected.
+
 ## [1.0.0-rc.4] - 2026-12-06 – “Zealous Zebra”
 
 The fourth release candidate: VS Code on your computer and in the browser, a review of the changes

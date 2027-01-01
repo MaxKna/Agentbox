@@ -281,6 +281,19 @@ describe("agents and sessions", () => {
     expect(cfg.instructions).toContain("Write commit messages in English.");
     expect(cfg.instructions).toContain("demo-web (base branch main)");
     expect(cfg.files).toEqual([{ path: "/home/dev/.npmrc", content: "fund=false\n", mode: 0o644 }]);
+    // Keys typed in as plain text are still written so that ssh accepts them.
+    await s.call("PUT", "/api/v1/settings/instructions", {
+      instructions: "",
+      files: [
+        { path: "/home/dev/.ssh/homeserver", content: "KEY\n" },
+        { path: "/home/dev/keys/deploy.pem", content: "KEY\n" },
+        { path: "/home/dev/.ssh/homeserver.pub", content: "ssh-ed25519 AAAA\n" },
+        { path: "/home/dev/id_ed25519.pub", content: "ssh-ed25519 AAAA\n" },
+      ],
+    });
+    expect(ctx.app.services.agents.boxConfig("demo").files.map((f) => f.mode)).toEqual([
+      0o600, 0o600, 0o600, 0o644,
+    ]);
     expect(Object.keys(cfg.mcp)).toEqual(["agentbox", "browser"]);
   });
 
